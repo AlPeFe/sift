@@ -63,7 +63,7 @@ internal static class ConsoleUi
         Console.WriteLine("  sift install-service [dirs...]     Generate systemd.path (0 MB idle) or persistent user service");
         Console.WriteLine();
         Console.WriteLine(Bold("Options:"));
-        Console.WriteLine("  --dest <dir>         Destination root directory (default: same as source dir)");
+        Console.WriteLine("  --dest <dir>         Folder where categories are created (default: config destinationRoot, else the source dir)");
         Console.WriteLine("  --config <path>      Path to JSON config file");
         Console.WriteLine("  --models <dir>       Path to stripped ONNX models directory");
         Console.WriteLine("  --journal <path>     Path to transaction journal JSONL");

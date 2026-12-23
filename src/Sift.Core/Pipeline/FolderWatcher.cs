@@ -61,10 +61,7 @@ public sealed class FolderWatcher(
             .Select(t =>
             {
                 var src = Path.GetFullPath(SiftConfig.ExpandPath(t.Source));
-                var dst = Path.GetFullPath(SiftConfig.ExpandPath(
-                    !string.IsNullOrWhiteSpace(t.Destination) ? t.Destination :
-                    !string.IsNullOrWhiteSpace(config.DestinationRoot) ? config.DestinationRoot :
-                    src));
+                var dst = config.ResolveDestination(src, t.Destination);
                 return (Source: src, Destination: dst);
             })
             .Where(t => Directory.Exists(t.Source))

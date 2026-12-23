@@ -54,36 +54,44 @@ if (HasFlag("--no-vision")) config.Vision.Enabled = false;
 if (GetOpt("--models") is string mDir) config.ModelsDirectory = mDir;
 if (GetOpt("--journal") is string jPath) config.JournalPath = jPath;
 
-switch (command)
+try
 {
-    case "--vision-worker":
-        return await RunVisionWorkerAsync(config, GetOpt("--idle-exit"));
-    case "inspect":
-        return RunInspect(positional, config);
-    case "scan":
-        return RunOrganize(positional, config, dryRun: true, HasFlag("--recursive"), GetOpt("--dest"), GetOpt("--workers"), GetOpt("--limit"));
-    case "organize":
-        return RunOrganize(positional, config, dryRun: HasFlag("--dry-run"), HasFlag("--recursive"), GetOpt("--dest"), GetOpt("--workers"), GetOpt("--limit"));
-    case "watch":
-        return await RunWatchAsync(
-            positional,
-            config,
-            resolvedConfigPath,
-            dryRun: HasFlag("--dry-run"),
-            GetOpt("--dest"),
-            GetOpt("--exit-after-idle"),
-            exitIfEmpty: HasFlag("--exit-if-empty"),
-            inProcessVision: HasFlag("--in-process-vision"));
-    case "undo":
-        return RunUndo(config, GetOpt("--batch"), HasFlag("--dry-run"));
-    case "bench":
-        return RunBench(positional, config, GetOpt("--runs"));
-    case "install-service":
-        return RunInstallService(positional, config, resolvedConfigPath, GetOpt("--dest"), zeroIdle: !HasFlag("--persistent"), GetOpt("--exit-after-idle"));
-    default:
-        Console.Error.WriteLine($"{ConsoleUi.Red("Unknown command:")} {command}");
-        ConsoleUi.PrintHelp();
-        return 1;
+    switch (command)
+    {
+        case "--vision-worker":
+            return await RunVisionWorkerAsync(config, GetOpt("--idle-exit"));
+        case "inspect":
+            return RunInspect(positional, config);
+        case "scan":
+            return RunOrganize(positional, config, dryRun: true, HasFlag("--recursive"), GetOpt("--dest"), GetOpt("--workers"), GetOpt("--limit"));
+        case "organize":
+            return RunOrganize(positional, config, dryRun: HasFlag("--dry-run"), HasFlag("--recursive"), GetOpt("--dest"), GetOpt("--workers"), GetOpt("--limit"));
+        case "watch":
+            return await RunWatchAsync(
+                positional,
+                config,
+                resolvedConfigPath,
+                dryRun: HasFlag("--dry-run"),
+                GetOpt("--dest"),
+                GetOpt("--exit-after-idle"),
+                exitIfEmpty: HasFlag("--exit-if-empty"),
+                inProcessVision: HasFlag("--in-process-vision"));
+        case "undo":
+            return RunUndo(config, GetOpt("--dest"), GetOpt("--batch"), HasFlag("--dry-run"));
+        case "bench":
+            return RunBench(positional, config, GetOpt("--runs"));
+        case "install-service":
+            return RunInstallService(positional, config, resolvedConfigPath, GetOpt("--dest"), zeroIdle: !HasFlag("--persistent"), GetOpt("--exit-after-idle"));
+        default:
+            Console.Error.WriteLine($"{ConsoleUi.Red("Unknown command:")} {command}");
+            ConsoleUi.PrintHelp();
+            return 1;
+    }
+}
+catch (SiftConfigException ex)
+{
+    Console.Error.WriteLine(ConsoleUi.Red(PathSecurity.SanitizeForTerminal(ex.Message)));
+    return 1;
 }
 
 static int RunInspect(List<string> positional, SiftConfig config)
@@ -132,10 +140,7 @@ static int RunOrganize(List<string> positional, SiftConfig config, bool dryRun, 
     }
 
     var sourceDir = Path.GetFullPath(positional[0]);
-    var destRoot = Path.GetFullPath(
-        !string.IsNullOrWhiteSpace(destOverride) ? destOverride :
-        !string.IsNullOrWhiteSpace(config.DestinationRoot) ? config.DestinationRoot :
-        sourceDir);
+    var destRoot = config.ResolveDestination(sourceDir, overrideDestination: destOverride);
 
     int workers = int.TryParse(workersOpt, out var w)
         ? Math.Clamp(w, 1, Environment.ProcessorCount)
@@ -175,9 +180,7 @@ static int RunOrganize(List<string> positional, SiftConfig config, bool dryRun, 
         Console.WriteLine(ConsoleUi.Yellow($"[warn] Missing stripped ONNX models ({missing.Count}). Run `uv run tools/strip_models.py` first."));
     }
 
-    var journalPath = Path.IsPathRooted(config.JournalPath)
-        ? config.JournalPath
-        : Path.Combine(destRoot, config.JournalPath);
+    var journalPath = config.ResolveJournalPath(destRoot);
     var journal = new TransactionJournal(journalPath);
     var batchId = $"batch-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}";
 
@@ -294,10 +297,7 @@ static List<WatchTarget> ResolveWatchTargets(List<string> positional, SiftConfig
         {
             var src = Path.GetFullPath(SiftConfig.ExpandPath(raw));
             if (!Directory.Exists(src)) continue;
-            var dst = Path.GetFullPath(SiftConfig.ExpandPath(
-                !string.IsNullOrWhiteSpace(destOverride) ? destOverride :
-                !string.IsNullOrWhiteSpace(config.DestinationRoot) ? config.DestinationRoot :
-                src));
+            var dst = config.ResolveDestination(src, overrideDestination: destOverride);
             targets.Add(new WatchTarget { Source = src, Destination = dst });
         }
         return targets;
@@ -308,11 +308,7 @@ static List<WatchTarget> ResolveWatchTargets(List<string> positional, SiftConfig
         if (string.IsNullOrWhiteSpace(t.Source)) continue;
         var src = Path.GetFullPath(SiftConfig.ExpandPath(t.Source));
         if (!Directory.Exists(src)) continue;
-        var dst = Path.GetFullPath(SiftConfig.ExpandPath(
-            !string.IsNullOrWhiteSpace(destOverride) ? destOverride :
-            !string.IsNullOrWhiteSpace(t.Destination) ? t.Destination :
-            !string.IsNullOrWhiteSpace(config.DestinationRoot) ? config.DestinationRoot :
-            src));
+        var dst = config.ResolveDestination(src, t.Destination, destOverride);
         targets.Add(new WatchTarget { Source = src, Destination = dst });
     }
     return targets;
@@ -355,9 +351,7 @@ static async Task<int> RunWatchAsync(
 
     // When isolated, parent NEVER touches OnnxRuntime or SkiaSharp!
     using var pipeline = new FileClassifierPipeline(config, loadVisionInProcess: !canIsolate);
-    var journalPath = Path.IsPathRooted(SiftConfig.ExpandPath(config.JournalPath))
-        ? SiftConfig.ExpandPath(config.JournalPath)
-        : Path.Combine(targets[0].Destination, config.JournalPath);
+    var journalPath = config.ResolveJournalPath(targets[0].Destination);
     var journal = new TransactionJournal(journalPath);
     var watcher = new FolderWatcher(pipeline, config, journal);
 
@@ -397,21 +391,9 @@ static async Task<int> RunWatchAsync(
     return 0;
 }
 
-static int RunUndo(SiftConfig config, string? batchId, bool dryRun)
+static int RunUndo(SiftConfig config, string? destOverride, string? batchId, bool dryRun)
 {
-    var expandedJournal = SiftConfig.ExpandPath(config.JournalPath);
-    if (!Path.IsPathRooted(expandedJournal) && !File.Exists(expandedJournal) && config.WatchTargets.Count > 0)
-    {
-        var firstDest = SiftConfig.ExpandPath(
-            !string.IsNullOrWhiteSpace(config.WatchTargets[0].Destination)
-                ? config.WatchTargets[0].Destination
-                : config.WatchTargets[0].Source);
-        var candidate = Path.Combine(firstDest, expandedJournal);
-        if (File.Exists(candidate))
-            expandedJournal = candidate;
-    }
-
-    var journal = new TransactionJournal(expandedJournal);
+    var journal = new TransactionJournal(config.FindJournalForUndo(destOverride));
     var summary = journal.UndoBatch(batchId, dryRun);
 
     Console.WriteLine($"{ConsoleUi.Bold("Undo")} batch {PathSecurity.SanitizeForTerminal(summary.BatchId)}: {(dryRun ? "would restore" : "restored")} {summary.Restored}, skipped {summary.Skipped}");
@@ -520,11 +502,10 @@ static int RunInstallService(List<string> positional, SiftConfig config, string?
         ? $" --config {PathSecurity.EscapeSystemdExecArg(Path.GetFullPath(configPath))}"
         : "";
     var cliDirArgs = positional.Count > 0
-        ? " " + string.Join(' ', targets.Select(t => PathSecurity.EscapeSystemdExecArg(t.Source))) +
-          (!string.IsNullOrWhiteSpace(destOverride)
-              ? $" --dest {PathSecurity.EscapeSystemdExecArg(Path.GetFullPath(SiftConfig.ExpandPath(destOverride)))}"
-              : "")
+        ? " " + string.Join(' ', targets.Select(t => PathSecurity.EscapeSystemdExecArg(t.Source)))
         : "";
+    if (!string.IsNullOrWhiteSpace(destOverride))
+        cliDirArgs += $" --dest {PathSecurity.EscapeSystemdExecArg(targets[0].Destination)}";
     int idleExit = int.TryParse(exitAfterIdleOpt, out var s) && s > 0 ? s : 30;
 
     var xdgConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");

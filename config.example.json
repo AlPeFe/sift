@@ -4,8 +4,7 @@
   "journalPath": ".sift-journal.jsonl",
   "watchTargets": [
     {
-      "source": "~/Downloads",
-      "destination": "~/Downloads"
+      "source": "~/Downloads"
     }
   ],
   "folders": {

@@ -6,11 +6,20 @@ namespace Sift.Core.Config;
 public sealed class WatchTarget
 {
     public string Source { get; set; } = "";
+
+    /// <summary>Optional per-folder override of <see cref="SiftConfig.DestinationRoot"/>.</summary>
     public string Destination { get; set; } = "";
 }
 
+/// <summary>A setting has a value Sift cannot safely act on; the message is meant for the user.</summary>
+public sealed class SiftConfigException(string message) : Exception(message);
+
 public sealed class SiftConfig
 {
+    /// <summary>
+    /// Folder where the category folders are created and files are sent, for every source.
+    /// Empty means "inside each source folder".
+    /// </summary>
     public string DestinationRoot { get; set; } = "";
     public string ModelsDirectory { get; set; } = "models";
     public string JournalPath { get; set; } = ".sift-journal.jsonl";
@@ -28,6 +37,62 @@ public sealed class SiftConfig
         if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal))
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]);
         return Environment.ExpandEnvironmentVariables(path);
+    }
+
+    /// <summary>
+    /// Single place that decides where files from <paramref name="source"/> are sorted to:
+    /// command-line override, then the target's own destination, then <see cref="DestinationRoot"/>, then the source itself.
+    /// </summary>
+    public string ResolveDestination(string source, string? targetDestination = null, string? overrideDestination = null)
+    {
+        // A relative override is relative to the user's shell, as with any command-line path
+        if (!string.IsNullOrWhiteSpace(overrideDestination))
+            return Path.GetFullPath(ExpandPath(overrideDestination));
+
+        bool fromTarget = !string.IsNullOrWhiteSpace(targetDestination);
+        var configured = fromTarget ? targetDestination! : DestinationRoot;
+        if (string.IsNullOrWhiteSpace(configured))
+            return Path.GetFullPath(ExpandPath(source));
+
+        // A relative setting would depend on the working directory, which for the systemd service is the
+        // install folder that uninstall.sh deletes. This also catches unexpanded values such as "$HOME/x".
+        var expanded = ExpandPath(configured);
+        if (!Path.IsPathRooted(expanded))
+        {
+            throw new SiftConfigException(
+                $"Invalid {(fromTarget ? "watchTargets destination" : "destinationRoot")} '{configured}': use an absolute path or one starting with ~/");
+        }
+
+        return Path.GetFullPath(expanded);
+    }
+
+    /// <summary>A relative <see cref="JournalPath"/> lives inside the destination folder.</summary>
+    public string ResolveJournalPath(string destination)
+    {
+        var expanded = ExpandPath(JournalPath);
+        return Path.IsPathRooted(expanded) ? expanded : Path.Combine(destination, expanded);
+    }
+
+    /// <summary>Finds the journal `undo` should read when it was not given an absolute path.</summary>
+    public string FindJournalForUndo(string? overrideDestination = null)
+    {
+        var expanded = ExpandPath(JournalPath);
+        if (Path.IsPathRooted(expanded))
+            return expanded;
+
+        if (!string.IsNullOrWhiteSpace(overrideDestination))
+            return ResolveJournalPath(ResolveDestination("", null, overrideDestination));
+
+        if (File.Exists(expanded))
+            return expanded;
+
+        var destinations = WatchTargets
+            .Where(t => !string.IsNullOrWhiteSpace(t.Source))
+            .Select(t => ResolveDestination(t.Source, t.Destination));
+        if (!string.IsNullOrWhiteSpace(DestinationRoot))
+            destinations = destinations.Prepend(ResolveDestination(DestinationRoot));
+
+        return destinations.Select(ResolveJournalPath).FirstOrDefault(File.Exists) ?? expanded;
     }
 
     public static string GetDefaultXdgConfigPath()

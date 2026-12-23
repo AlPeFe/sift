@@ -14,6 +14,7 @@ CONFIG_DIR="$XDG_CONFIG/sift"
 CONFIG_FILE="$CONFIG_DIR/config.json"
 
 WATCH_DIRS=()
+DEST_ROOT=""
 SERVICE_MODE="zero-idle"
 INSTALL_SERVICE=1
 ENABLE_SERVICE=0
@@ -26,6 +27,8 @@ Usage: ./install.sh [options]
 
 Options:
   --watch <dir>         Folder to watch (repeatable; default: ~/Descargas or ~/Downloads)
+  --dest <dir>          Folder where the category folders are created and files are sent
+                        (default: inside each watched folder)
   --persistent          Install persistent systemd service (~20 MB idle) instead of systemd.path (0 MB idle)
   --exit-after-idle <s> Idle seconds before auto-exit in zero-idle mode (default: 30)
   --no-service          Install binary, models & config only (skip systemd unit generation)
@@ -40,6 +43,9 @@ while [[ $# -gt 0 ]]; do
     --watch)
       [[ $# -ge 2 ]] || { echo "Error: --watch requires a directory argument" >&2; exit 1; }
       WATCH_DIRS+=("$2"); shift 2 ;;
+    --dest)
+      [[ $# -ge 2 && -n "$2" ]] || { echo "Error: --dest requires a directory argument" >&2; exit 1; }
+      DEST_ROOT="$2"; shift 2 ;;
     --persistent)
       SERVICE_MODE="persistent"; shift ;;
     --exit-after-idle)
@@ -123,15 +129,15 @@ if [[ ! -f "$CONFIG_FILE" || "$FORCE_CONFIG" -eq 1 ]]; then
   TEMPLATE="$SCRIPT_DIR/sift.config.json"
   [[ ! -f "$TEMPLATE" ]] && TEMPLATE="$SCRIPT_DIR/config.example.json"
 
-  python3 - "$TEMPLATE" "$CONFIG_FILE" "$MODELS_DST" "${WATCH_DIRS[@]}" <<'PY'
+  python3 - "$TEMPLATE" "$CONFIG_FILE" "$MODELS_DST" "$DEST_ROOT" "${WATCH_DIRS[@]}" <<'PY'
 import json, os, sys
-template_path, out_path, models_dir, *watch_dirs = sys.argv[1:]
+template_path, out_path, models_dir, dest_root, *watch_dirs = sys.argv[1:]
 cfg = json.loads(open(template_path, encoding="utf-8").read())
 cfg["modelsDirectory"] = models_dir
-cfg["watchTargets"] = [
-    {"source": os.path.abspath(os.path.expanduser(d)), "destination": os.path.abspath(os.path.expanduser(d))}
-    for d in watch_dirs
-]
+if dest_root:
+    cfg["destinationRoot"] = os.path.abspath(os.path.expanduser(dest_root))
+# No per-folder destination, so destinationRoot applies to every watched folder
+cfg["watchTargets"] = [{"source": os.path.abspath(os.path.expanduser(d))} for d in watch_dirs]
 with open(out_path, "w", encoding="utf-8") as f:
     json.dump(cfg, f, indent=2, ensure_ascii=False)
     f.write("\n")
@@ -139,6 +145,9 @@ PY
   chmod 600 "$CONFIG_FILE"
 else
   echo "==> Keeping existing config at $CONFIG_FILE (pass --force-config to overwrite)"
+  if [[ -n "$DEST_ROOT" ]]; then
+    echo "    Warning: --dest was NOT applied. Set \"destinationRoot\" in that file, or rerun with --force-config." >&2
+  fi
 fi
 
 # 7. Generate systemd --user units
