@@ -1,0 +1,34 @@
+# Maintainer: polaper
+pkgname=sift-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Ultra-fast local file organizer (.NET 11 NativeAOT + stripped ONNX vision + EXIF/ROM/Archive rules)"
+arch=('x86_64')
+url="https://github.com/AlPeFe/sift"
+license=('MIT' 'Apache-2.0')
+depends=('glibc' 'gcc-libs' 'zlib')
+optdepends=('systemd: zero-RAM idle watching via systemd.path')
+options=('!strip' '!debug')
+
+# Local build mode: build from parent repo checkout (or replace with GitHub Release tarball + HF models URLs)
+package() {
+  local root="${startdir}/../.."
+
+  install -dm755 "${pkgdir}/usr/lib/sift"
+  install -dm755 "${pkgdir}/usr/bin"
+  install -dm755 "${pkgdir}/usr/share/sift/models"
+  install -dm755 "${pkgdir}/usr/share/doc/sift"
+
+  install -m755 "${root}/dist/sift" "${pkgdir}/usr/lib/sift/sift"
+  for so in "${root}"/dist/*.so; do
+    [ -e "$so" ] && install -m755 "$so" "${pkgdir}/usr/lib/sift/$(basename "$so")"
+  done
+  ln -s /usr/lib/sift/sift "${pkgdir}/usr/bin/sift"
+
+  for m in "${root}"/models/*.onnx "${root}/models/manifest.json"; do
+    [ -e "$m" ] && install -m644 "$m" "${pkgdir}/usr/share/sift/models/$(basename "$m")"
+  done
+
+  install -m644 "${root}/config.example.json" "${pkgdir}/usr/share/doc/sift/config.example.json"
+  install -m644 "${root}/README.md" "${pkgdir}/usr/share/doc/sift/README.md"
+}

@@ -1,0 +1,73 @@
+{
+  "destinationRoot": "",
+  "modelsDirectory": "models",
+  "journalPath": ".sift-journal.jsonl",
+  "watchTargets": [
+    {
+      "source": "~/Downloads",
+      "destination": "~/Downloads"
+    }
+  ],
+  "folders": {
+    "cameraPhotos": "Fotos-Camara",
+    "screenshots": "Capturas",
+    "roms": "ROMs",
+    "mangas": "Mangas",
+    "mangasNsfw": "Mangas/NSFW",
+    "mangaPages": "Mangas/Paginas",
+    "mangaPagesNsfw": "Mangas/Paginas/NSFW",
+    "imagesGeneral": "Imagenes/General",
+    "imagesAnime": "Imagenes/Anime",
+    "imagesGraphicsUi": "Imagenes/Graficos-UI",
+    "imagesNsfwReal": "Imagenes/NSFW/Real",
+    "imagesNsfwAnime": "Imagenes/NSFW/Anime",
+    "imagesReview": "Imagenes/Revisar",
+    "videos": "Videos",
+    "audio": "Audio",
+    "documents": "Documentos",
+    "archives": "Comprimidos",
+    "installers": "Instaladores",
+    "aiModels": "Modelos-IA",
+    "torrents": "Torrents",
+    "other": "Otros"
+  },
+  "rules": {
+    "cameraModelAllowlist": [],
+    "groupRomsByConsole": true,
+    "groupCameraByYearMonth": false,
+    "checkNsfwOnCameraPhotos": false,
+    "checkNsfwOnScreenshots": false,
+    "inspectArchives": true,
+    "sampleMangaArchivePages": 3,
+    "ignoreExtensions": [
+      ".part",
+      ".crdownload",
+      ".tmp",
+      ".temp",
+      ".download",
+      ".opdownload",
+      ".!qb",
+      ".aria2"
+    ]
+  },
+  "vision": {
+    "enabled": true,
+    "animeThreshold": 0.55,
+    "realNsfwThreshold": 0.78,
+    "realReviewThreshold": 0.45,
+    "animeR18Threshold": 0.58,
+    "animeEcchiAsNsfwR15Threshold": 0.55,
+    "animeR15ReviewThreshold": 0.35,
+    "animeEnsembleMarqoWeight": 0.45,
+    "comicThreshold": 0.55,
+    "notPaintingThreshold": 0.72,
+    "intraOpThreads": 2,
+    "idleUnloadSeconds": 45
+  },
+  "watcher": {
+    "debounceMs": 600,
+    "stabilityChecks": 2,
+    "stabilityIntervalMs": 350,
+    "maxConcurrency": 2
+  }
+}

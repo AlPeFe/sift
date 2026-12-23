@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+.cache/
+.vs/
+.idea/
+*.user
+.sift-journal.jsonl
+sift.config.json
+test-sandbox/
+test-live/
+models/*.onnx

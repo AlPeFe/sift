@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "input": {
+    "name": "image",
+    "width": 384,
+    "height": 384,
+    "layout": "NCHW",
+    "dtype": "float32",
+    "color": "RGB",
+    "mean": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "std": [
+      0.5,
+      0.5,
+      0.5
+    ]
+  },
+  "output": {
+    "name": "probs",
+    "isSoftmaxed": true
+  },
+  "models": {
+    "anime_real": {
+      "file": "anime_real.onnx",
+      "sha256": "a9162783cc30143fb3c0b7dfd25db99eba21c32b5329b9790adbd1105cd8357d",
+      "description": "Anime/2D vs Real Photo router (DeepGHS mobilenetv3_v1.4_dist)",
+      "labels": [
+        "anime",
+        "real"
+      ],
+      "optimization": "fp16_weights",
+      "upstreamBytes": 16821153,
+      "strippedBytes": 8478956,
+      "sizeReductionPct": 49.59,
+      "upstreamLatencyMs": 2.73,
+      "strippedLatencyMs": 2.82,
+      "maxProbDrift": 0.000937,
+      "surgery": {
+        "upstream_was_probs": true,
+        "fused_softmax": false,
+        "pruned_initializers": 0,
+        "node_count_before": 141,
+        "node_count_after_opt": 135
+      }
+    },
+    "anime_cls": {
+      "file": "anime_cls.onnx",
+      "sha256": "6edac3409670880debd1f6d94471e239003a76ff357d0d09ca2662b2bc1ff8ba",
+      "description": "2D style classifier: 3d, bangumi, comic (manga), illustration, not_painting (DeepGHS mobilenetv3_v1.5_dist)",
+      "labels": [
+        "3d",
+        "bangumi",
+        "comic",
+        "illustration",
+        "not_painting"
+      ],
+      "optimization": "fp16_weights",
+      "upstreamBytes": 16836527,
+      "strippedBytes": 8486648,
+      "sizeReductionPct": 49.59,
+      "upstreamLatencyMs": 2.78,
+      "strippedLatencyMs": 2.74,
+      "maxProbDrift": 0.001582,
+      "surgery": {
+        "upstream_was_probs": true,
+        "fused_softmax": false,
+        "pruned_initializers": 0,
+        "node_count_before": 141,
+        "node_count_after_opt": 135
+      }
+    },
+    "anime_rating": {
+      "file": "anime_rating.onnx",
+      "sha256": "ca5f4edc18b0b7be7bb52a9629fc02bef37918a44a2c43c6fe123a5c3ecdb8ae",
+      "description": "2D/Anime/Manga safety classifier: safe, r15, r18 (DeepGHS mobilenetv3_v1_pruned_ls0.1)",
+      "labels": [
+        "safe",
+        "r15",
+        "r18"
+      ],
+      "optimization": "fp16_weights",
+      "upstreamBytes": 16827558,
+      "strippedBytes": 8481450,
+      "sizeReductionPct": 49.6,
+      "upstreamLatencyMs": 2.92,
+      "strippedLatencyMs": 3.28,
+      "maxProbDrift": 0.00063,
+      "surgery": {
+        "upstream_was_probs": true,
+        "fused_softmax": false,
+        "pruned_initializers": 0,
+        "node_count_before": 141,
+        "node_count_after_opt": 135
+      }
+    },
+    "nsfw_general": {
+      "file": "nsfw_general.onnx",
+      "sha256": "d8ac40ddb21fda678ac2d1dcab7dcac5ebab3b66b8b78e1461962649d1245b97",
+      "description": "Real + general NSFW classifier: nsfw, safe (Marqo vit_tiny_patch16_384)",
+      "labels": [
+        "nsfw",
+        "safe"
+      ],
+      "optimization": "fp16_weights",
+      "upstreamBytes": 22450633,
+      "strippedBytes": 11556257,
+      "sizeReductionPct": 48.53,
+      "upstreamLatencyMs": 15.67,
+      "strippedLatencyMs": 15.76,
+      "maxProbDrift": 0.000326,
+      "surgery": {
+        "upstream_was_probs": false,
+        "fused_softmax": true,
+        "pruned_initializers": 0,
+        "node_count_before": 428,
+        "node_count_after_opt": 428
+      }
+    }
+  }
+}
